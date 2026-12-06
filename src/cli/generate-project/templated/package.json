@@ -32,7 +32,7 @@
     "@prettier/plugin-pug": "^3.4.2",
     "@tikui/core": "^9.0.0",
     "postcss-scss": "^4.0.5",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "sass": "^1.92.0",
     "stylelint": "^18.0.0",
     "stylelint-config-concentric-order": "^5.2.0",
