@@ -1,6 +1,6 @@
 {
   "name": "@tikui/cli",
-  "version": "4.1.1",
+  "version": "4.2.0",
   "description": "Command lines tool for Tikui",
   "type": "module",
   "files": [
