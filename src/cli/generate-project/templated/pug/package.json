@@ -1,0 +1,6 @@
+{
+  "main": "src/index.pug",
+  "devDependencies": {
+    "@prettier/plugin-pug": "^3.4.2"
+  }
+}

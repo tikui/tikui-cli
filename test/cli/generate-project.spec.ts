@@ -31,7 +31,74 @@ const pathFromCategory =
 
 const pathFromTemplated = pathFromCategory('templated');
 
-const expectAssetCreatedFor = (name: string) => {
+interface Engine {
+  category: string;
+  main: string;
+  scripts: Record<string, string>;
+  devDependencies: string[];
+  files: string[];
+}
+
+const PUG_ENGINE: Engine = {
+  category: 'pug',
+  main: 'src/index.pug',
+  scripts: {},
+  devDependencies: ['@prettier/plugin-pug'],
+  files: [
+    '.prettierrc',
+    'README.md',
+    'src/atom/atom.pug',
+    'src/index.pug',
+    'src/layout-documentation.pug',
+    'src/layout.pug',
+    'src/molecule/molecule.pug',
+    'src/organism/organism.pug',
+    'src/template/template.pug',
+  ],
+};
+
+const TSX_ENGINE: Engine = {
+  category: 'tsx',
+  main: 'src/index.page.tsx',
+  scripts: { typecheck: 'tsc' },
+  devDependencies: ['esbuild', 'preact', 'preact-render-to-string', 'typescript'],
+  files: [
+    '.prettierrc',
+    'README.md',
+    'src/atom/atom.page.tsx',
+    'src/index.page.tsx',
+    'src/layout-documentation.tsx',
+    'src/layout.tsx',
+    'src/molecule/molecule.page.tsx',
+    'src/organism/organism.page.tsx',
+    'src/template/template.page.tsx',
+    'tsconfig.json',
+  ],
+};
+
+const COMMON_BINARY_FILES = ['src/favicon.ico'];
+
+const COMMON_TEXT_FILES = [
+  '.editorconfig',
+  '.stylelintrc.json',
+  'logo.svg',
+  'src/tikui.scss',
+  'tikuiconfig.json',
+];
+
+const TEMPLATED_FILES = ['.gitignore', 'package.json'];
+
+const readJson = (filePath: string) => JSON.parse(fs.readFileSync(filePath).toString());
+
+const generatedFiles = (projectPath: string): string[] =>
+  fs
+    .readdirSync(projectPath, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(projectPath, path.join(entry.parentPath, entry.name)))
+    .map((filePath) => filePath.split(path.sep).join('/'))
+    .sort();
+
+const expectAssetCreatedFor = (name: string, { category, files }: Engine) => {
   const pathFolderTo = pathTo(name);
 
   const expectFileForCategory =
@@ -41,39 +108,34 @@ const expectAssetCreatedFor = (name: string) => {
   const expectSameTextFileForCategory = expectFileForCategory(expectSameTextFile);
   const expectSameBinaryFileForCategory = expectFileForCategory(expectSameBinaryFile);
 
-  const expectPackageJson = (): void => {
-    const filename = 'package.json';
-    const original = JSON.parse(fs.readFileSync(pathFromTemplated(filename)).toString());
-    const packageJson = fs.readFileSync(pathFolderTo(filename)).toString();
-    const json = JSON.parse(packageJson);
-
-    expect(packageJson).toMatch(/\n$/);
-    expect(json.dependencies).toEqual(original.dependencies);
-    expect(json.scripts).toEqual(original.scripts);
-    expect(json.devDependencies).toEqual(original.devDependencies);
-    expect(json.name).toBe(name);
-  };
-
-  ['src/favicon.ico'].forEach(expectSameBinaryFileForCategory('common'));
-  [
-    '.editorconfig',
-    '.stylelintrc.json',
-    'logo.svg',
-    'README.md',
-    'tikuiconfig.json',
-    'src/tikui.scss',
-    'src/layout.pug',
-  ].forEach(expectSameTextFileForCategory('common'));
-  [
-    'src/index.pug',
-    'src/layout-documentation.pug',
-    'src/atom/atom.pug',
-    'src/molecule/molecule.pug',
-    'src/template/template.pug',
-  ].forEach(expectSameTextFileForCategory('atomic'));
-
-  expectPackageJson();
+  COMMON_BINARY_FILES.forEach(expectSameBinaryFileForCategory('common'));
+  COMMON_TEXT_FILES.forEach(expectSameTextFileForCategory('common'));
+  files.forEach(expectSameTextFileForCategory(category));
   expectSameTextFile(pathFolderTo('.gitignore'), pathFromTemplated('gitignore'));
+
+  expect(generatedFiles(pathFolderTo())).toEqual(
+    [...COMMON_BINARY_FILES, ...COMMON_TEXT_FILES, ...TEMPLATED_FILES, ...files].sort(),
+  );
+};
+
+const expectPackageJson = (name: string, { category, main, scripts, devDependencies }: Engine) => {
+  const common = readJson(pathFromTemplated('package.json'));
+  const specific = readJson(pathFromTemplated(`${category}/package.json`));
+  const packageJson = fs.readFileSync(pathTo(name)('package.json')).toString();
+  const json = JSON.parse(packageJson);
+  const dependencyNames = Object.keys(json.devDependencies);
+
+  expect(packageJson).toMatch(/\n$/);
+  expect(json).toEqual({
+    ...common,
+    name,
+    main,
+    scripts: { ...common.scripts, ...scripts },
+    devDependencies: { ...common.devDependencies, ...specific.devDependencies },
+  });
+  expect(Object.keys(json)).toEqual(Object.keys(common));
+  expect(Object.keys(specific.devDependencies)).toEqual(devDependencies);
+  expect(dependencyNames).toEqual([...dependencyNames].sort());
 };
 
 const ENV_WITHOUT_PUG_PLUGIN_DEBUG_LOGS = { ...process.env, NODE_ENV: 'production' };
@@ -101,9 +163,17 @@ describe('CLI tests', () => {
     (name) => {
       generateProject(FAKE_DIR, name);
 
-      expectAssetCreatedFor(name);
+      expectAssetCreatedFor(name, PUG_ENGINE);
+      expectPackageJson(name, PUG_ENGINE);
     },
   );
+
+  it('Should create a project written in TSX', () => {
+    generateProject(FAKE_DIR, 'project', { tsx: true });
+
+    expectAssetCreatedFor('project', TSX_ENGINE);
+    expectPackageJson('project', TSX_ENGINE);
+  });
 
   it.each([
     { name: ' project  ', normalized: 'project' },
@@ -111,13 +181,17 @@ describe('CLI tests', () => {
   ])('Should normalize for $normalized', ({ name, normalized }) => {
     generateProject(FAKE_DIR, name);
 
-    expectAssetCreatedFor(normalized);
+    expectAssetCreatedFor(normalized, PUG_ENGINE);
+    expectPackageJson(normalized, PUG_ENGINE);
   });
 
-  it(
-    'Should generate files that pass the format check of the generated project',
-    () => {
-      generateProject(FAKE_DIR, 'project');
+  it.each([
+    { engine: 'Pug', tsx: false },
+    { engine: 'TSX', tsx: true },
+  ])(
+    'Should generate $engine files that pass the format check of the generated project',
+    ({ tsx }) => {
+      generateProject(FAKE_DIR, 'project', { tsx });
 
       expectWellFormatted('project');
     },

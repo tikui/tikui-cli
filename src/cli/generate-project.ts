@@ -15,8 +15,32 @@ const copyFromCategory =
 const templateSourcePath = (filePath: string): string =>
   path.resolve(import.meta.dirname, 'generate-project/templated', filePath);
 
-const copyPackageJson = (name: string, basePath: string) => {
-  const packageJson = JSON.parse(fs.readFileSync(templateSourcePath('package.json')).toString());
+const readTemplatedJson = (filePath: string) =>
+  JSON.parse(fs.readFileSync(templateSourcePath(filePath)).toString());
+
+type Dependencies = Record<string, string>;
+
+const sortByName = (dependencies: Dependencies): Dependencies =>
+  Object.fromEntries(
+    Object.entries(dependencies).sort(([first], [second]) => (first < second ? -1 : 1)),
+  );
+
+type TemplateEngine = 'pug' | 'tsx';
+
+const packageJsonFor = (engine: TemplateEngine) => {
+  const common = readTemplatedJson('package.json');
+  const specific = readTemplatedJson(`${engine}/package.json`);
+
+  return {
+    ...common,
+    ...specific,
+    scripts: { ...common.scripts, ...specific.scripts },
+    devDependencies: sortByName({ ...common.devDependencies, ...specific.devDependencies }),
+  };
+};
+
+const copyPackageJson = (name: string, basePath: string, engine: TemplateEngine) => {
+  const packageJson = packageJsonFor(engine);
   const packageJsonWithName = JSON.stringify(
     {
       ...packageJson,
@@ -32,8 +56,8 @@ const copyGitignore = (basePath: string, name: string): void => {
   fs.copyFileSync(templateSourcePath('gitignore'), path.resolve(basePath, name, '.gitignore'));
 };
 
-const copyTemplate = (name: string, basePath: string): void => {
-  copyPackageJson(name, basePath);
+const copyTemplate = (name: string, basePath: string, engine: TemplateEngine): void => {
+  copyPackageJson(name, basePath, engine);
   copyGitignore(basePath, name);
 };
 
@@ -51,10 +75,19 @@ const assertNotEmpty = (name: string): void => {
   }
 };
 
-export const generateProject = (basePath: string, name: string): void => {
+interface GenerateProjectOptions {
+  tsx?: boolean;
+}
+
+export const generateProject = (
+  basePath: string,
+  name: string,
+  { tsx = false }: GenerateProjectOptions = {},
+): void => {
+  const engine: TemplateEngine = tsx ? 'tsx' : 'pug';
   const normalizedName = name.trim();
   assertNotEmpty(normalizedName);
   assertForName(normalizedName);
-  copyFromCategory('common', 'atomic')(basePath, normalizedName);
-  copyTemplate(normalizedName, basePath);
+  copyFromCategory('common', engine)(basePath, normalizedName);
+  copyTemplate(normalizedName, basePath, engine);
 };
