@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { fakeDir, removeFakeDir, resetFakeDir } from './fake-dir.fixture.js';
 import { generateProject } from '../../src/cli/generate-project.js';
@@ -15,6 +16,13 @@ const pathTo =
     path.resolve(FAKE_DIR, `${folderPath}`, ...segments);
 
 const GENERATE_PROJECT_PATH = path.resolve(import.meta.dirname, '../../src/cli/generate-project');
+
+const PRETTIER_BIN = path.resolve(
+  import.meta.dirname,
+  '../../node_modules/prettier/bin/prettier.cjs',
+);
+
+const PRETTIER_TIMEOUT = 60_000;
 
 const pathFromCategory =
   (category: string) =>
@@ -68,6 +76,21 @@ const expectAssetCreatedFor = (name: string) => {
   expectSameTextFile(pathFolderTo('.gitignore'), pathFromTemplated('gitignore'));
 };
 
+const ENV_WITHOUT_PUG_PLUGIN_DEBUG_LOGS = { ...process.env, NODE_ENV: 'production' };
+
+const runFormatCi = (projectPath: string) =>
+  spawnSync(process.execPath, [PRETTIER_BIN, '.', '--check'], {
+    cwd: projectPath,
+    encoding: 'utf8',
+    env: ENV_WITHOUT_PUG_PLUGIN_DEBUG_LOGS,
+  });
+
+const expectWellFormatted = (name: string): void => {
+  const { status, stdout, stderr } = runFormatCi(pathTo(name)());
+
+  expect(status, `${stdout}${stderr}`).toBe(0);
+};
+
 describe('CLI tests', () => {
   beforeEach(() => resetFakeDir(FEATURE));
 
@@ -90,6 +113,16 @@ describe('CLI tests', () => {
 
     expectAssetCreatedFor(normalized);
   });
+
+  it(
+    'Should generate files that pass the format check of the generated project',
+    () => {
+      generateProject(FAKE_DIR, 'project');
+
+      expectWellFormatted('project');
+    },
+    PRETTIER_TIMEOUT,
+  );
 
   it('Should not have an empty name', () => {
     expect(() => generateProject(FAKE_DIR, ' ')).toThrow('The project name should not be empty');
