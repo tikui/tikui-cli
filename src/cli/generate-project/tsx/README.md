@@ -48,9 +48,26 @@ First of all, the source folder `src` follows the [Atomic Design](http://atomicd
 
 The pages and the components are written in TSX, which is only used as a template language: it is rendered to plain HTML when building, without client-side JavaScript.
 
-Here is an example of how to create a `button` component in the `src/atom/button` folder.
+Here is an example of how to create a `button` component in the `src/atom/button` folder:
 
-The component, `button.tsx`:
+```bash
+tikui create -p tikui button src/atom --tsx
+```
+
+> You can read the help from `tikui` and each commands using:
+>
+> - `tikui help` to see the global help
+> - `tikui help create` to see a command help, here `create`
+
+It creates these files:
+
+- `button.md`: the description
+- `button.tsx`: the component
+- `button.code.tsx`: the example shown in the documentation
+- `button.render.tsx`: the preview of this example, in the layout of `src/layout.tsx`
+- `_button.scss`: the style
+
+Make `button.tsx` a button which receives its content:
 
 ```tsx
 import type { ComponentChildren } from 'preact';
@@ -64,7 +81,7 @@ export const Button = ({ children }: ButtonProps) => (
 );
 ```
 
-The example shown in the documentation, `button.code.tsx`:
+Use it in the example, `button.code.tsx`:
 
 ```tsx
 import { Button } from './button';
@@ -72,26 +89,7 @@ import { Button } from './button';
 export default () => <Button>Button</Button>;
 ```
 
-The preview of this example, `button.render.tsx`:
-
-```tsx
-import Layout from '../../layout';
-import Example from './button.code';
-
-export default () => (
-  <Layout>
-    <Example />
-  </Layout>
-);
-```
-
-The description, `button.md`:
-
-```md
-## Button
-```
-
-The style, `_button.scss`:
+And give it a style in `_button.scss`:
 
 ```scss
 .tikui-button {
