@@ -29,7 +29,7 @@
     "format:ci": "prettier . --check"
   },
   "devDependencies": {
-    "@tikui/core": "^9.2.0",
+    "@tikui/core": "^9.2.1",
     "postcss-scss": "^4.0.5",
     "prettier": "3.10.3",
     "sass": "^2.0.0",
