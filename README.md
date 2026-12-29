@@ -28,9 +28,23 @@ tikui generate my-pattern-library --tsx
 
 TSX is only used as a template language: it is rendered to plain HTML when building, without client-side JavaScript.
 
-> `tikui create` only creates Pug components for now. The README.md file of a TSX project explains how to write a component in TSX.
-
 Then you can follow the README.md file in the generated folder to create your own components.
+
+## Create a component
+
+From the folder of your pattern library:
+
+```shell
+tikui create button src/atom
+```
+
+This will create the files of a Pug component in `src/atom/button`. Use the `--tsx` option in a TSX pattern library, as the engine is not detected:
+
+```shell
+tikui create button src/atom --tsx
+```
+
+The preview of a TSX component imports the `layout.tsx` file of the source folder, found from the closest `tikuiconfig.json`. Without this file, the destination is used as the source folder.
 
 More info can be found in the [Tikui documentation](https://tikui.org/doc.html).
 

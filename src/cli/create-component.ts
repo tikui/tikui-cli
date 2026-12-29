@@ -1,6 +1,9 @@
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { ensureFileSync } from 'fs-extra/esm';
+import { layoutImport } from './layout-import.js';
+
+const GENERATED_PRINT_WIDTH = 100;
 
 const createFile = (folderPath: string, filename: string): void =>
   ensureFileSync(path.resolve(folderPath, filename));
@@ -52,6 +55,61 @@ const createStyle = (componentDirectory: string, component: string, prefix?: str
   fs.writeFileSync(path.resolve(componentDirectory, file), content);
 };
 
+const createFileWithContent = (
+  componentDirectory: string,
+  filename: string,
+  content: string,
+): void => {
+  createFile(componentDirectory, filename);
+  fs.writeFileSync(path.resolve(componentDirectory, filename), content);
+};
+
+const pascalCase = (component: string): string => component.split('-').map(capitalize).join('');
+
+const fitsPrintWidth = (code: string): boolean =>
+  code.split('\n').every((line) => line.length <= GENERATED_PRINT_WIDTH);
+
+const tsxComponentContent = (component: string, prefix?: string): string => {
+  const declaration = `export const ${pascalCase(component)} = () =>`;
+  const openingTag = `<div class="${dashPrefix(prefix)}${component}">`;
+  const element = `${openingTag}${component}</div>`;
+
+  const onOneLine = `${declaration} ${element};\n`;
+  const withElementOnItsLine = `${declaration} (\n  ${element}\n);\n`;
+  const withTextOnItsLine = `${declaration} (\n  ${openingTag}\n    ${component}\n  </div>\n);\n`;
+
+  return [onOneLine, withElementOnItsLine].find(fitsPrintWidth) ?? withTextOnItsLine;
+};
+
+const createTsxComponent = (
+  componentDirectory: string,
+  component: string,
+  prefix?: string,
+): void => {
+  const content = tsxComponentContent(component, prefix);
+  createFileWithContent(componentDirectory, `${component}.tsx`, content);
+};
+
+const createTsxCode = (componentDirectory: string, component: string): void => {
+  const name = pascalCase(component);
+  const content = `import { ${name} } from './${component}';\n\nexport default () => <${name} />;\n`;
+  createFileWithContent(componentDirectory, `${component}.code.tsx`, content);
+};
+
+const createTsxRender = (componentDirectory: string, component: string, layout: string): void => {
+  const code = `${pascalCase(component)}Code`;
+  const content = `import Layout from '${layout}';
+import ${code} from './${component}.code';
+
+export default () => (
+  <Layout>
+    <${code} />
+  </Layout>
+);
+`;
+  createFileWithContent(componentDirectory, `${component}.render.tsx`, content);
+};
+
 const throwNameError =
   (type: string) =>
   (character: string, position: number): void => {
@@ -100,14 +158,43 @@ const assertForComponentName = (componentName: string) => {
   }
 };
 
-export const createComponent = (basePath: string, component: string, prefix?: string): void => {
+const createPugTemplates = (
+  componentDirectory: string,
+  component: string,
+  prefix?: string,
+): void => {
+  createMixin(componentDirectory, component, prefix);
+  createCode(componentDirectory, component, prefix);
+  createRender(componentDirectory, component);
+};
+
+const createTsxTemplates = (basePath: string, component: string, prefix?: string): void => {
+  const layout = layoutImport(basePath, component);
+  const componentDirectory = path.resolve(basePath, component);
+  createTsxComponent(componentDirectory, component, prefix);
+  createTsxCode(componentDirectory, component);
+  createTsxRender(componentDirectory, component, layout);
+};
+
+interface CreateComponentOptions {
+  tsx?: boolean;
+}
+
+export const createComponent = (
+  basePath: string,
+  component: string,
+  prefix?: string,
+  { tsx = false }: CreateComponentOptions = {},
+): void => {
   assertForComponentName(component);
   assertForPrefix(prefix);
 
   const componentDirectory = path.resolve(basePath, component);
+  if (tsx) {
+    createTsxTemplates(basePath, component, prefix);
+  } else {
+    createPugTemplates(componentDirectory, component, prefix);
+  }
   createDocumentation(componentDirectory, component);
-  createMixin(componentDirectory, component, prefix);
-  createCode(componentDirectory, component, prefix);
-  createRender(componentDirectory, component);
   createStyle(componentDirectory, component, prefix);
 };
