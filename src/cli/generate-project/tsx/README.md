@@ -112,10 +112,12 @@ import { ComponentDoc } from '@tikui/core/tsx';
 And replace the `Atoms ComponentDoc` comment of this page by:
 
 ```tsx
-<ComponentDoc src="atom/button/button.md" height={55} />
+<ComponentDoc src="/atom/button/button.md" height={55} />
 ```
 
-> You can also use `<TemplateDoc src="atom/button/button.md" />` if you don't want to see the component render, it's useful on bigger components like templates.
+The path starts with `/` and is relative to the source directory; relative paths do not work in TSX.
+
+> You can also use `<TemplateDoc src="/atom/button/button.md" />` if you don't want to see the component render, it's useful on bigger components like templates.
 
 By default, there is only one style file in the `src` folder: `tikui.scss`.
 
