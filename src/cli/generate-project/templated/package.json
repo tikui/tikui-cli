@@ -16,7 +16,7 @@
   "author": {
     "name": "Anthony Rey"
   },
-  "main": "src/index.pug",
+  "main": "",
   "repository": "github:tikui/tikui",
   "scripts": {
     "serve": "tikui-core serve",
@@ -29,7 +29,6 @@
     "format:ci": "prettier . --check"
   },
   "devDependencies": {
-    "@prettier/plugin-pug": "^3.4.2",
     "@tikui/core": "^9.2.0",
     "postcss-scss": "^4.0.5",
     "prettier": "3.10.3",

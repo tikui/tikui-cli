@@ -20,10 +20,11 @@ try {
 
   program
     .command('generate <project> [destination]')
+    .option('--tsx', 'write the project in TSX')
     .description('generate a Tikui project')
-    .addHelpText('after', '\nExample:\n $ tikui generate tikui')
-    .action((project, destination = '.') => {
-      generateProject(destination, project);
+    .addHelpText('after', '\nExamples:\n $ tikui generate tikui\n $ tikui generate tikui --tsx')
+    .action((project, destination = '.', options) => {
+      generateProject(destination, project, { tsx: options.tsx });
       console.log(`Generating project ${project} to ${path.resolve(destination)}`); // eslint-disable-line no-console
     });
 
